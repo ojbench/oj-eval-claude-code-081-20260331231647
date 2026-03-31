@@ -1,112 +1,100 @@
 #include <iostream>
 #include <vector>
 #include <queue>
-#include <cstring>
 #include <algorithm>
 
 using namespace std;
 
 const int MAXN = 3005;
+int n, m;
 
 struct Edge {
     int to, cap, rev;
 };
 
-class MaxFlow {
-private:
-    vector<Edge> graph[MAXN];
-    bool visited[MAXN];
-    int n;
+vector<Edge> graph[MAXN];
+int level[MAXN], iter[MAXN];
+vector<pair<int, int>> edges;
 
-public:
-    MaxFlow(int n) : n(n) {}
+inline void add_edge(int from, int to, int cap) {
+    graph[from].push_back({to, cap, (int)graph[to].size()});
+    graph[to].push_back({from, cap, (int)graph[from].size() - 1});
+}
 
-    void addEdge(int from, int to, int cap) {
-        graph[from].push_back({to, cap, (int)graph[to].size()});
-        graph[to].push_back({from, cap, (int)graph[from].size() - 1});
+inline void init_graph() {
+    for (int i = 1; i <= n; i++) {
+        graph[i].clear();
     }
+    for (auto& e : edges) {
+        add_edge(e.first, e.second, 1);
+    }
+}
 
-    bool bfs(int s, int t, vector<int>& level) {
-        fill(level.begin(), level.end(), -1);
-        queue<int> q;
-        level[s] = 0;
-        q.push(s);
+inline bool bfs(int s, int t) {
+    for (int i = 1; i <= n; i++) level[i] = -1;
+    level[s] = 0;
+    queue<int> q;
+    q.push(s);
 
-        while (!q.empty()) {
-            int v = q.front();
-            q.pop();
-            for (auto& e : graph[v]) {
-                if (e.cap > 0 && level[e.to] < 0) {
-                    level[e.to] = level[v] + 1;
-                    q.push(e.to);
-                }
+    while (!q.empty()) {
+        int v = q.front();
+        q.pop();
+        if (v == t) return true;
+        for (auto& e : graph[v]) {
+            if (e.cap > 0 && level[e.to] < 0) {
+                level[e.to] = level[v] + 1;
+                q.push(e.to);
             }
         }
-        return level[t] >= 0;
     }
+    return false;
+}
 
-    int dfs(int v, int t, int f, vector<int>& level, vector<int>& iter) {
-        if (v == t) return f;
-        for (int& i = iter[v]; i < graph[v].size(); i++) {
-            Edge& e = graph[v][i];
-            if (e.cap > 0 && level[v] < level[e.to]) {
-                int d = dfs(e.to, t, min(f, e.cap), level, iter);
-                if (d > 0) {
-                    e.cap -= d;
-                    graph[e.to][e.rev].cap += d;
-                    return d;
-                }
+inline int dfs(int v, int t, int f) {
+    if (v == t) return f;
+    for (int& i = iter[v]; i < (int)graph[v].size(); i++) {
+        Edge& e = graph[v][i];
+        if (e.cap > 0 && level[v] < level[e.to]) {
+            int d = dfs(e.to, t, min(f, e.cap));
+            if (d > 0) {
+                e.cap -= d;
+                graph[e.to][e.rev].cap += d;
+                return d;
             }
         }
-        return 0;
     }
+    return 0;
+}
 
-    int maxflow(int s, int t) {
-        int flow = 0;
-        vector<int> level(n + 1);
-        vector<int> iter(n + 1);
-
-        while (bfs(s, t, level)) {
-            fill(iter.begin(), iter.end(), 0);
-            int f;
-            while ((f = dfs(s, t, 1e9, level, iter)) > 0) {
-                flow += f;
-            }
-        }
-        return flow;
-    }
-
-    void reset() {
-        for (int i = 0; i <= n; i++) {
-            graph[i].clear();
+inline int max_flow(int s, int t) {
+    int flow = 0;
+    while (bfs(s, t)) {
+        for (int i = 1; i <= n; i++) iter[i] = 0;
+        int f;
+        while ((f = dfs(s, t, 3)) > 0) {  // Cap flow at 3 since max degree is 3
+            flow += f;
         }
     }
-};
+    return flow;
+}
 
 int main() {
     ios_base::sync_with_stdio(false);
     cin.tie(NULL);
 
-    int n, m;
     cin >> n >> m;
+    edges.resize(m);
 
-    vector<pair<int, int>> edges;
     for (int i = 0; i < m; i++) {
-        int a, b;
-        cin >> a >> b;
-        edges.push_back({a, b});
+        cin >> edges[i].first >> edges[i].second;
     }
 
     long long total = 0;
 
-    // Calculate max flow for all pairs (a, b) where a < b
     for (int a = 1; a <= n; a++) {
         for (int b = a + 1; b <= n; b++) {
-            MaxFlow mf(n);
-            for (auto& edge : edges) {
-                mf.addEdge(edge.first, edge.second, 1);
-            }
-            total += mf.maxflow(a, b);
+            init_graph();
+            total += max_flow(a, b);
         }
     }
 
